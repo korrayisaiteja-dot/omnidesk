@@ -59,14 +59,16 @@ On Windows, double-click `run_windows.bat`.
 
 Free keys: [Gemini](https://aistudio.google.com/apikey) · [Groq](https://console.groq.com/keys) · [OpenRouter](https://openrouter.ai/keys)
 
-## Deploy for free (Hugging Face Spaces)
+## Deploy for free (Render)
 
-1. Create a new Space → **Docker** → **Blank**.
-2. Upload this repository's files, or push with git.
-3. Under **Settings → Variables and secrets**, add `GOOGLE_API_KEY` and/or `GROQ_API_KEY` as **secrets**.
-4. The Space builds the Dockerfile and serves on port 7860.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/korrayisaiteja-dot/omnidesk)
 
-The same Dockerfile works on Render, Railway or any Docker host (it reads `$PORT`).
+1. Click the button and sign in to Render with GitHub.
+2. Render reads `render.yaml`, builds the Dockerfile, and runs it on the **free** plan.
+3. When asked, paste a free `GOOGLE_API_KEY` and/or `GROQ_API_KEY`. They are stored as secrets, never in the code.
+4. Every push to `main` redeploys automatically.
+
+Free services sleep after 15 minutes without traffic, so the first visit after a break takes about a minute to wake up. The same Dockerfile also runs on Koyeb, Cloud Run or any Docker host (it reads `$PORT`).
 
 ## Project layout
 

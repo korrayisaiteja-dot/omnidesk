@@ -1,0 +1,16 @@
+# One-click deploy on Render's free tier: https://render.com/deploy
+services:
+  - type: web
+    name: omnidesk
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      # Paste your free keys in the Render dashboard when asked. Leave any blank to skip it.
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
