@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmniDesk · Picker gallery</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/pickers/pickers.css">
+<style>
+  body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f5f7;color:#17181c}
+  .wrap{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:22px;margin:0 0 4px} p.lead{color:#6b6f7a;margin:0 0 20px}
+  a{color:#2f5bea}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+  .demo{background:#fff;border:1px solid #e4e6eb;border-radius:14px;padding:16px}
+  .demo h2{font-size:15px;margin:0 0 2px} .demo .t{font-size:12px;color:#6b6f7a;margin-bottom:6px}
+  .demo .stage{min-height:60px}
+  details{margin-top:10px;font-size:12px} pre{background:#f3f4f6;padding:10px;border-radius:8px;overflow:auto;max-height:220px}
+  .out{font-size:12px;margin-top:8px;color:#1d8a5b;min-height:16px;word-break:break-all}
+  button.reset{all:unset;cursor:pointer;font-size:12px;color:#6b6f7a;float:right}
+  .themes{margin:0 0 18px;display:flex;gap:8px;align-items:center;font-size:13px}
+  .themes button{all:unset;cursor:pointer;width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #ccd}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Picker gallery</h1>
+  <p class="lead">The rich-message widgets as a standalone UI module (<code>/static/pickers/pickers.js</code> + <code>pickers.css</code>).
+    They take the same JSON the <code>/chat</code> API returns and know nothing about the chat app. <a href="/">← back to the chat</a></p>
+  <div class="themes">Theme:
+    <button data-c="#2f5bea" data-s="#e8eefe" style="background:#2f5bea" title="NovaMart"></button>
+    <button data-c="#0f7b6c" data-s="#e3f4f1" style="background:#0f7b6c" title="Kaveri Bank"></button>
+    <button data-c="#b03a7a" data-s="#fbe9f3" style="background:#b03a7a" title="CareWell Clinic"></button>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<script type="module">
+import { renderWidget, WIDGET_TYPES } from "/static/pickers/pickers.js";
+
+const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-IN", {weekday:"short", day:"numeric", month:"short"}); };
+const SAMPLES = [
+  { name: "List picker", note: "Pick one item, e.g. an order, a card or a doctor.",
+    widget: { type: "list_picker", title: "Orders you can cancel", action: "shop.cancel.pick", items: [
+      { id: "NM-48402", title: "43-inch 4K smart TV", subtitle: "NM-48402 · ₹26,990", badge: "Packed" },
+      { id: "NM-48377", title: "Cotton bedsheet set (king)", subtitle: "NM-48377 · ₹899", badge: "Packed" } ] } },
+  { name: "Time picker", note: "Day tabs and time slots, e.g. a delivery window or an appointment.",
+    widget: { type: "time_picker", title: "Available slots", action: "clinic.book.time", items: [
+      ...["9:00 AM","9:20 AM","10:00 AM","11:20 AM","12:00 PM"].map((t,i) => ({ id: `d1-${i}`, title: t, subtitle: day(1) })),
+      ...["9:40 AM","10:20 AM","12:20 PM"].map((t,i) => ({ id: `d2-${i}`, title: t, subtitle: day(2) })) ] } },
+  { name: "Quick replies", note: "Short answer chips, e.g. a return reason or the main menu.",
+    widget: { type: "quick_replies", title: "What's the reason for the return?", action: "shop.refund.reason", items: [
+      { id: "damaged", title: "Damaged item" }, { id: "wrong", title: "Wrong item" },
+      { id: "size", title: "Size / fit" }, { id: "nolonger", title: "No longer needed" } ] } },
+  { name: "Confirm", note: "A yes/no step before anything permanent happens.",
+    widget: { type: "confirm", action: "bank.block.confirm", items: [
+      { id: "CARD-4417|yes", title: "Yes, block it" }, { id: "CARD-4417|no", title: "No, cancel" } ] } },
+  { name: "Card", note: "Read-only result, e.g. a confirmation with a reference number.",
+    widget: { type: "card", title: "Appointment confirmed", fields: [
+      ["Reference", "APT-5003"], ["Doctor", "Dr. Vikram Shetty"], ["When", `${day(1)}, 9:40 AM`] ] } },
+];
+
+const grid = document.getElementById("grid");
+for (const s of SAMPLES) {
+  const box = document.createElement("div");
+  box.className = "demo";
+  box.innerHTML = `<button class="reset">↺ reset</button><h2>${s.name}</h2><div class="t">${s.note}</div><div class="stage"></div>
+    <div class="out"></div><details><summary>JSON from the API</summary><pre></pre></details>`;
+  box.querySelector("pre").textContent = JSON.stringify(s.widget, null, 2);
+  const stage = box.querySelector(".stage"), out = box.querySelector(".out");
+  const mount = () => {
+    out.textContent = "";
+    stage.replaceChildren(renderWidget(s.widget, (e) => {
+      out.textContent = `→ would send {"action": {"name": "${e.action}", "value": "${e.value}", "label": "${e.label}"}}`;
+    }));
+  };
+  box.querySelector(".reset").onclick = mount;
+  mount();
+  grid.appendChild(box);
+}
+document.querySelectorAll(".themes button").forEach((b) => b.onclick = () => {
+  document.body.style.setProperty("--pk-accent", b.dataset.c);
+  document.body.style.setProperty("--pk-accent-soft", b.dataset.s);
+});
+console.log("widget types:", WIDGET_TYPES);
+</script>
+</body>
+</html>
