@@ -10,6 +10,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from .businesses.api import router as business_router
 from .businesses.client import BusinessClient
@@ -54,6 +55,7 @@ def create_app(settings: Settings | None = None, router: LLMRouter | None = None
     app = FastAPI(title="OmniDesk", version="1.0.0", lifespan=lifespan,
                   description="RAG support chatbot that calls business APIs.")
     app.include_router(business_router)
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     def get_session(req: ChatRequest) -> Session:
         now = time.monotonic()
@@ -98,6 +100,10 @@ def create_app(settings: Settings | None = None, router: LLMRouter | None = None
     @app.get("/", include_in_schema=False)
     async def index() -> FileResponse:
         return FileResponse(STATIC / "index.html")
+
+    @app.get("/pickers", include_in_schema=False)
+    async def pickers() -> FileResponse:
+        return FileResponse(STATIC / "pickers.html")
 
     return app
 
