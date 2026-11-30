@@ -34,7 +34,7 @@ customer message ──► intent detection ─┬─► action intent ──►
 | **Hybrid retrieval.** BM25 always, plus Gemini embeddings when a key is set, merged with reciprocal-rank fusion. | BM25 works with no key and no model download. Embeddings add semantic matches. RRF merges both rankings without tuning weights. |
 | **Graceful degradation.** No LLM available → the bot shares the best help-article excerpt and opens a ticket. | The customer always gets something useful, and a human is told. |
 | **Business APIs over HTTP.** The bot calls `/api/...` through an `httpx` client, never the database directly. | Point `BUSINESS_API_BASE` at real systems and no bot code changes. Every call is shown in the UI. |
-| **Channel-neutral widgets.** Replies are JSON (`list_picker`, `time_picker`, …). | The web UI renders them today; the same replies map to Apple Messages for Business or WhatsApp interactive messages. |
+| **Channel-neutral widgets in their own UI module.** Replies are JSON (`list_picker`, `time_picker`, …), rendered by `static/pickers/pickers.js`, which knows nothing about the chat app. | The pickers can be reused on another page or swapped for a WhatsApp or Apple Messages adapter without touching the chat client. See them all at `/pickers`. |
 
 ## What each business can do
 
@@ -82,7 +82,12 @@ app/
     api.py           mock REST APIs for shop, bank, clinic, handoff
     store.py         in-memory demo data (regenerated relative to today)
     client.py        httpx client the bot uses to call the APIs
-  static/index.html  chat UI with pickers, "under the hood" panel, owner inbox
+  static/
+    pickers/         standalone picker UI module (pickers.js + pickers.css), no app dependencies
+    js/client.js     chat client: calls /chat, renders replies, uses the pickers module
+    css/app.css      chat layout and theme
+    index.html       chat page: "under the hood" panel, owner inbox
+    pickers.html     picker gallery at /pickers: every widget on its own with its JSON
 knowledge/{shop,bank,clinic}/*.md   help-centre documents used for RAG
 tests/                              27 tests: router fallback, RAG, intents, every flow
 ```
