@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmniDesk · RAG support agent</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --panel:#ffffff; --ink:#17181c; --muted:#6b6f7a; --line:#e4e6eb;
+    --accent:#2f5bea; --accent-ink:#ffffff; --accent-soft:#e8eefe;
+    --bot:#f1f2f5; --ok:#1d8a5b; --warn:#b26a00; --bad:#c43d3d;
+    --radius:14px; --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 16px rgba(16,24,40,.06);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Inter", sans-serif;
+  }
+  [data-biz="bank"]{ --accent:#0f7b6c; --accent-soft:#e3f4f1; }
+  [data-biz="clinic"]{ --accent:#b03a7a; --accent-soft:#fbe9f3; }
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-size:15px}
+  .app{display:grid;grid-template-columns:260px minmax(0,1fr) 320px;height:100vh;gap:0;overflow:hidden}
+  aside,.inspector{background:var(--panel);border-right:1px solid var(--line);padding:20px;overflow:auto}
+  .inspector{border-right:0;border-left:1px solid var(--line)}
+  h1{font-size:18px;margin:0 0 2px;letter-spacing:-.01em} .tag{color:var(--muted);font-size:13px;margin:0 0 20px}
+  .biz{display:flex;flex-direction:column;gap:8px;margin-bottom:24px}
+  .biz button{all:unset;cursor:pointer;padding:12px 14px;border:1px solid var(--line);border-radius:12px;display:flex;gap:10px;align-items:center}
+  .biz button:hover{border-color:#cfd3db}
+  .biz button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  .biz .ico{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:17px;background:#f0f1f4}
+  .biz b{display:block;font-size:14px} .biz small{color:var(--muted);font-size:12px}
+  .sect{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:18px 0 8px;font-weight:600}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border-radius:999px;background:#f0f1f4;margin:0 6px 6px 0}
+  .dot{width:7px;height:7px;border-radius:50%;background:#aab}
+  .dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)} .dot.off{background:#c9ccd3}
+  .how{font-size:13px;color:var(--muted);line-height:1.5} .how ol{padding-left:18px;margin:6px 0}
+  main{display:flex;flex-direction:column;min-width:0;height:100vh;overflow:hidden}
+  header.top{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--panel)}
+  header.top .who{display:flex;gap:10px;align-items:center}
+  header.top .avatar{width:36px;height:36px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700}
+  header.top b{font-size:15px} header.top small{color:var(--muted);font-size:12px;display:block}
+  .reset{all:unset;cursor:pointer;font-size:13px;color:var(--muted);padding:6px 10px;border-radius:8px}
+  .reset:hover{background:#f0f1f4}
+  #log{flex:1;min-height:0;overflow:auto;padding:24px 22px 8px;display:flex;flex-direction:column;gap:14px}
+  .msg{max-width:min(640px,88%);line-height:1.5}
+  .msg.user{align-self:flex-end;background:var(--accent);color:var(--accent-ink);padding:10px 14px;border-radius:16px 16px 4px 16px}
+  .msg.bot{align-self:flex-start}
+  .bubble{background:var(--bot);padding:11px 14px;border-radius:16px 16px 16px 4px;white-space:pre-wrap}
+  .bubble blockquote{margin:6px 0;padding:6px 10px;border-left:3px solid var(--accent);background:#fff;border-radius:6px;color:#33363d}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chip-meta{font-size:11px;color:var(--muted);background:#fff;border:1px solid var(--line);padding:2px 8px;border-radius:999px}
+  .w{margin-top:8px}
+  .w-title{font-size:12px;color:var(--muted);margin:0 0 6px 2px;font-weight:600}
+  .list{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+  .list button{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--line);width:100%;box-sizing:border-box}
+  .list button:first-child{border-top:0}
+  .list button:hover:not(:disabled){background:var(--accent-soft)}
+  .list .t{font-weight:600;font-size:14px} .list .s{font-size:12px;color:var(--muted);margin-top:2px}
+  .badge{font-size:11px;padding:3px 8px;border-radius:999px;background:#f0f1f4;white-space:nowrap}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips button,.times button{all:unset;cursor:pointer;border:1px solid var(--accent);color:var(--accent);padding:7px 12px;border-radius:999px;font-size:13px;background:#fff}
+  .chips button:hover:not(:disabled),.times button:hover:not(:disabled){background:var(--accent-soft)}
+  .confirm{display:flex;gap:8px} .confirm button{all:unset;cursor:pointer;padding:9px 16px;border-radius:10px;font-size:14px;font-weight:600;border:1px solid var(--line);background:#fff}
+  .confirm button:first-child{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .days{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .days button{all:unset;cursor:pointer;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:#fff}
+  .days button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .times{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+  .times button{text-align:center;border-radius:9px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .card h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:6px}
+  .card h4::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
+  .card dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0;font-size:13px}
+  .card dt{color:var(--muted)} .card dd{margin:0;font-weight:500}
+  .used{opacity:.55;pointer-events:none}
+  button:disabled{cursor:default}
+  .picked{background:var(--accent-soft)!important;color:var(--accent)!important;outline:2px solid var(--accent);outline-offset:-2px}
+  form{display:flex;gap:10px;padding:14px 22px 18px;border-top:1px solid var(--line);background:var(--panel)}
+  form input{flex:1;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;outline:none}
+  form input:focus{border-color:var(--accent)}
+  form button{all:unset;cursor:pointer;background:var(--accent);color:var(--accent-ink);padding:0 18px;border-radius:12px;font-weight:600}
+  .typing{align-self:flex-start;color:var(--muted);font-size:13px;padding:4px 6px}
+  .turn{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13px}
+  .turn .q{font-weight:600;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .kv{display:grid;grid-template-columns:70px 1fr;gap:3px 8px} .kv span:nth-child(odd){color:var(--muted)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:#f3f4f6;padding:1px 5px;border-radius:5px}
+  .src{font-size:12px;color:var(--muted);margin-top:4px}
+  .empty{color:var(--muted);font-size:13px}
+  .tabs{display:flex;gap:4px;margin-bottom:12px}
+  .tabs button{all:unset;cursor:pointer;font-size:13px;padding:6px 10px;border-radius:8px;color:var(--muted)}
+  .tabs button[aria-pressed="true"]{background:#f0f1f4;color:var(--ink);font-weight:600}
+  @media (max-width:1100px){.app{grid-template-columns:220px 1fr}.inspector{display:none}}
+  #bizsel{display:none;font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#fff;margin-right:4px}
+  @media (max-width:720px){#bizsel{display:inline-block}.app{grid-template-columns:1fr;height:auto;min-height:100vh}aside{display:none} main{height:100vh}}
+</style>
+</head>
+<body data-biz="shop">
+<div class="app">
+  <aside>
+    <h1>OmniDesk</h1>
+    <p class="tag">RAG support agent that calls live business APIs</p>
+    <div class="sect">Pick a business</div>
+    <div class="biz" id="biz">
+      <button data-b="shop" aria-pressed="true"><span class="ico">🛍️</span><span><b>NovaMart</b><small>E-commerce</small></span></button>
+      <button data-b="bank" aria-pressed="false"><span class="ico">🏦</span><span><b>Kaveri Bank</b><small>Banking</small></span></button>
+      <button data-b="clinic" aria-pressed="false"><span class="ico">🩺</span><span><b>CareWell Clinic</b><small>Healthcare</small></span></button>
+    </div>
+    <div class="sect">AI providers (free tiers)</div>
+    <div id="providers"><span class="empty">Loading…</span></div>
+    <div class="sect">Retrieval</div>
+    <div id="retrieval" class="how">–</div>
+    <div class="sect">How it works</div>
+    <div class="how"><ol>
+      <li>Your message is classified into an <b>intent</b>.</li>
+      <li>Actions (cancel, block, book) call the <b>business API</b> and reply with pickers.</li>
+      <li>Questions are answered with <b>RAG</b> over the help centre, with citations.</li>
+      <li>If every free AI model is down, you're <b>handed to the owner</b>.</li>
+    </ol></div>
+  </aside>
+
+  <main>
+    <header class="top">
+      <div class="who"><div class="avatar" id="avatar">N</div>
+        <div><b id="bizname">NovaMart support</b><small>Demo customer · signed in</small></div></div>
+      <div><select id="bizsel" aria-label="Business"><option value="shop">NovaMart</option><option value="bank">Kaveri Bank</option><option value="clinic">CareWell Clinic</option></select>
+      <button class="reset" id="reset" title="Start a new conversation">↺ New chat</button></div>
+    </header>
+    <div id="log" aria-live="polite"></div>
+    <form id="f" autocomplete="off">
+      <input id="q" placeholder="Type a message… e.g. “cancel my order” or “what is the return policy?”" maxlength="1000">
+      <button type="submit">Send</button>
+    </form>
+  </main>
+
+  <section class="inspector">
+    <div class="tabs"><button data-t="turns" aria-pressed="true">Under the hood</button><button data-t="owner" aria-pressed="false">Owner inbox</button></div>
+    <div id="turns"><p class="empty">Each reply shows its intent, the AI model used, the business APIs called and the help-centre sources.</p></div>
+    <div id="owner" hidden><p class="empty">Tickets created when the bot hands a chat to a human appear here.</p></div>
+  </section>
+</div>
+
+<script>
+const NAMES = {shop:["NovaMart","N"], bank:["Kaveri Bank","K"], clinic:["CareWell Clinic","C"]};
+const sessions = {}; const logs = {}; const turnsByBiz = {};
+let biz = "shop";
+const $ = s => document.querySelector(s);
+const log = $("#log");
+
+function sid(b){ return sessions[b] ||= (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).slice(0,24); }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function md(s){
+  let h = esc(s);
+  h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  h = h.replace(/^&gt; ?(.*)$/gm, "<blockquote>$1</blockquote>");
+  h = h.replace(/\[(\d)\]/g, '<sup>[$1]</sup>');
+  return h;
+}
+
+function addUser(text){
+  const d = document.createElement("div"); d.className = "msg user"; d.textContent = text;
+  log.appendChild(d); scroll();
+}
+function scroll(){ log.scrollTop = log.scrollHeight; }
+
+function lockWidget(el, pickedBtn){
+  el.querySelectorAll("button").forEach(b => b.disabled = true);
+  el.classList.add("used"); if (pickedBtn) pickedBtn.classList.add("picked");
+}
+
+function renderWidget(w, holder){
+  const box = document.createElement("div"); box.className = "w";
+  if (w.title && w.type !== "card") box.innerHTML = `<div class="w-title">${esc(w.title)}</div>`;
+  const pick = (item, btn, el) => { lockWidget(el, btn); send({action:{name:w.action, value:item.id, label:item.title}}); };
+
+  if (w.type === "list_picker"){
+    const el = document.createElement("div"); el.className = "list";
+    w.items.forEach(it => {
+      const b = document.createElement("button");
+      b.innerHTML = `<span><div class="t">${esc(it.title)}</div>${it.subtitle?`<div class="s">${esc(it.subtitle)}</div>`:""}</span>${it.badge?`<span class="badge">${esc(it.badge)}</span>`:""}`;
+      b.onclick = () => pick(it, b, el); el.appendChild(b);
+    });
+    box.appendChild(el);
+  } else if (w.type === "quick_replies"){
+    const el = document.createElement("div"); el.className = "chips";
+    w.items.forEach(it => { const b = document.createElement("button"); b.textContent = it.title;
+      b.onclick = () => pick(it, b, el); el.appendChild(b); });
+    box.appendChild(el);
+  } else if (w.type === "confirm"){
+    const el = document.createElement("div"); el.className = "confirm";
+    w.items.forEach(it => { const b = document.createElement("button"); b.textContent = it.title;
+      b.onclick = () => pick(it, b, el); el.appendChild(b); });
+    box.appendChild(el);
+  } else if (w.type === "time_picker"){
+    const days = [...new Set(w.items.map(i => i.subtitle))];
+    const wrap = document.createElement("div");
+    const tabs = document.createElement("div"); tabs.className = "days";
+    const grid = document.createElement("div"); grid.className = "times";
+    const show = day => {
+      tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.d === day));
+      grid.innerHTML = "";
+      w.items.filter(i => i.subtitle === day).forEach(it => {
+        const b = document.createElement("button"); b.textContent = it.title;
+        b.onclick = () => pick({...it, title:`${it.subtitle}, ${it.title}`}, b, wrap); grid.appendChild(b);
+      });
+    };
+    days.forEach(d => { const b = document.createElement("button"); b.textContent = d; b.dataset.d = d; b.type="button";
+      b.onclick = () => show(d); tabs.appendChild(b); });
+    wrap.append(tabs, grid); box.appendChild(wrap); if (days.length) show(days[0]);
+  } else if (w.type === "card"){
+    const el = document.createElement("div"); el.className = "card";
+    el.innerHTML = `${w.title?`<h4>${esc(w.title)}</h4>`:""}<dl>${w.fields.map(([k,v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+    box.appendChild(el);
+  }
+  holder.appendChild(box);
+}
+
+function addBot(r){
+  const d = document.createElement("div"); d.className = "msg bot";
+  d.innerHTML = `<div class="bubble">${md(r.text)}</div>`;
+  const meta = [];
+  if (r.provider) meta.push(`✨ ${r.provider.split(":")[0]}`);
+  if (r.sources?.length) meta.push(`📄 ${r.sources.length} source${r.sources.length>1?"s":""}`);
+  if (r.api_calls?.length) meta.push(`🔌 ${r.api_calls.length} API call${r.api_calls.length>1?"s":""}`);
+  if (r.handoff) meta.push(`👤 ticket ${r.handoff.id}`);
+  if (meta.length) d.innerHTML += `<div class="meta">${meta.map(m => `<span class="chip-meta">${esc(m)}</span>`).join("")}</div>`;
+  (r.widgets || []).forEach(w => renderWidget(w, d));
+  log.appendChild(d); scroll();
+}
+
+function addTurn(q, r){
+  const list = turnsByBiz[biz] ||= [];
+  list.unshift({q, r}); renderTurns();
+  if (r.handoff) loadOwner();
+}
+function renderTurns(){
+  const list = turnsByBiz[biz] || []; const el = $("#turns");
+  if (!list.length){ el.innerHTML = `<p class="empty">Each reply shows its intent, the AI model used, the business APIs called and the help-centre sources.</p>`; return; }
+  el.innerHTML = list.slice(0,12).map(({q,r}) => `
+    <div class="turn"><div class="q" title="${esc(q)}">“${esc(q)}”</div>
+      <div class="kv"><span>Intent</span><span><code>${esc(r.intent||"–")}</code></span>
+      <span>Model</span><span>${r.provider?esc(r.provider):'<span class="empty">rules / none</span>'}</span>
+      <span>APIs</span><span>${r.api_calls?.length?r.api_calls.map(c=>`<code>${esc(c)}</code>`).join("<br>"):'<span class="empty">none</span>'}</span></div>
+      ${(r.sources||[]).map(s=>`<div class="src">[${s.n}] ${esc(s.source)}${s.section?` · ${esc(s.section)}`:""}</div>`).join("")}
+    </div>`).join("");
+}
+async function loadOwner(){
+  try{
+    const t = await (await fetch("/api/handoff")).json();
+    $("#owner").innerHTML = t.length ? t.slice().reverse().map(x => `<div class="turn"><div class="q">${esc(x.id)} · ${esc(x.business)}</div>
+      <div class="kv"><span>Reason</span><span>${esc(x.reason)}</span><span>Status</span><span>${esc(x.status)}</span>
+      <span>Last msg</span><span>${esc((x.transcript.filter(m=>m.role==="user").pop()||{}).text||"–")}</span></div></div>`).join("")
+      : `<p class="empty">No tickets yet. Type “talk to a human” to create one.</p>`;
+  }catch(e){}
+}
+
+let busy = false;
+async function send(payload){
+  if (busy) return; busy = true;
+  const label = payload.message ?? payload.action?.label ?? payload.action?.value;
+  if (label) addUser(label);
+  const t = document.createElement("div"); t.className = "typing"; t.textContent = "typing…"; log.appendChild(t); scroll();
+  try{
+    const res = await fetch("/chat", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({session_id: sid(biz), business: biz, ...payload})});
+    const r = await res.json();
+    t.remove();
+    if (!res.ok){ addBot({text: "Sorry, something went wrong. Please try again."}); }
+    else { addBot(r); if (label) addTurn(label, r); }
+  }catch(e){ t.remove(); addBot({text:"I can't reach the server right now. Please check your connection."}); }
+  finally{ busy = false; logs[biz] = log.innerHTML; refreshStatus(); }
+}
+
+function switchBiz(b){
+  logs[biz] = log.innerHTML;
+  biz = b; document.body.dataset.biz = b;
+  document.querySelectorAll("#biz button").forEach(x => x.setAttribute("aria-pressed", x.dataset.b === b));
+  $("#bizsel").value = b;
+  $("#bizname").textContent = `${NAMES[b][0]} support`; $("#avatar").textContent = NAMES[b][1];
+  renderTurns();
+  if (logs[b]) { log.innerHTML = logs[b]; rebind(); scroll(); }
+  else { log.innerHTML = ""; send({message: ""}); }
+}
+// Saved HTML loses click handlers: old pickers become read-only after switching business.
+function rebind(){ log.querySelectorAll(".w button").forEach(b => b.disabled = true); }
+
+async function refreshStatus(){
+  try{
+    const s = await (await fetch("/status")).json();
+    $("#providers").innerHTML = s.llm_providers.length ? s.llm_providers.map(p =>
+      `<span class="pill"><span class="dot ${p.healthy?"ok":"bad"}"></span>${esc(p.provider.split(":")[0])}</span>`).join("")
+      : `<span class="pill"><span class="dot off"></span>No AI key set: rules + excerpts</span>`;
+    $("#retrieval").textContent = s.retrieval;
+  }catch(e){}
+}
+
+document.querySelectorAll("#biz button").forEach(b => b.onclick = () => b.dataset.b !== biz && switchBiz(b.dataset.b));
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("#turns").hidden = b.dataset.t !== "turns"; $("#owner").hidden = b.dataset.t !== "owner";
+  if (b.dataset.t === "owner") loadOwner();
+});
+$("#bizsel").onchange = e => e.target.value !== biz && switchBiz(e.target.value);
+$("#f").onsubmit = e => { e.preventDefault(); const v = $("#q").value.trim(); if (!v) return; $("#q").value = ""; send({message: v}); };
+$("#reset").onclick = () => { sessions[biz] = null; logs[biz] = null; turnsByBiz[biz] = []; renderTurns(); log.innerHTML = ""; send({message: ""}); };
+refreshStatus(); send({message: ""});
+</script>
+</body>
+</html>
