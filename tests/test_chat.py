@@ -176,3 +176,8 @@ def test_status_and_ui():
         s = c.get("/status").json()
         assert s["retrieval"] == "bm25" and s["knowledge_chunks"]["shop"] > 5
         assert "OmniDesk" in c.get("/").text
+        assert "Picker gallery" in c.get("/pickers").text
+        js = c.get("/static/pickers/pickers.js").text
+        assert "export function renderWidget" in js
+        assert c.get("/static/js/client.js").status_code == 200
+        assert c.get("/static/pickers/pickers.css").status_code == 200
